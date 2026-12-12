@@ -1,0 +1,64 @@
+<! html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101810">
+  <title>Voice2Video Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">V</span><div><b>VOICE2VIDEO</b><small>LOCAL AI PRODUCTION STUDIO</small></div></div>
+      <span class="pill"><i></i> LOCAL-FIRST</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">YOUR VOICE. A COMPLETE VIDEO WORKFLOW.</p>
+      <h1>Turn a voice-over into<br><em>a visual story.</em></h1>
+      <p class="sub">Upload your narration from Android. Temporary server files expire after 30 minutes; downloaded phone copies stay yours.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="section-head"><div><span class="step">01</span><h2>Start a project</h2></div><span class="muted">AUDIO INPUT</span></div>
+      <form id="upload-form">
+        <label class="field-label" for="title">Project name</label>
+        <input id="title" name="title" maxlength="100" placeholder="e.g. The story of space" value="My first video">
+        <label class="dropzone" id="dropzone" for="audio">
+          <input id="audio" name="audio" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" required>
+          <span class="upload-icon">↑</span>
+          <b id="file-label">Choose your voice-over</b>
+          <small>WAV, MP3, M4A, AAC, OGG or FLAC · Max 150 MB</small>
+        </label>
+
+        <div class="settings">
+          <div><label class="field-label" for="format">Video format</label>
+            <select id="format" name="format"><option value="short">Shorts / Reels · 9:16</option><option value="long">YouTube long video · 16:9</option></select>
+          </div>
+          <div><label class="field-label" for="style">Editing style</label>
+            <select id="style" name="style"><option value="cinematic">Cinematic</option><option value="documentary">Documentary</option><option value="3d">3D Motion</option><option value="energetic">Energetic / Fast cuts</option></select>
+          </div>
+        </div>
+        <button class="primary" id="submit-btn" type="submit">Create project <span>↗</span></button>
+      </form>
+      <p class="notice">Temporary server copy: 30 minutes. Your phone download is never deleted by this server. Automatic rendering is a later phase.</p>
+    </section>
+
+    <section class="workspace project-area">
+      <div class="section-head"><div><span class="step">02</span><h2>Your projects</h2></div><button class="text-btn" id="refresh">Refresh ↻</button></div>
+      <div id="projects" class="projects"><p class="muted">Loading projects…</p></div>
+    </section>
+
+    <section class="statusbar">
+      <div><span class="status-dot" id="api-dot"></span><span id="api-status">Checking local engine…</span></div>
+      <span id="engine-details">FastAPI · Local storage</span>
+    </section>
+    <footer>VOICE2VIDEO STUDIO <span>BUILT FOR CREATIVE WORKFLOWS</span></footer>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(()=>{});</script>
+</body>
+                                                                                                                   </html>
