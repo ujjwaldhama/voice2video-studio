@@ -19,7 +19,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val BACKEND_URL =
-            "https://REPLACE_WITH_YOUR_BACKEND_URL"
+            "https://voice2video-studio-1.onrender.com/"
         private const val FILE_CHOOSER_REQUEST = 1001
     }
 
