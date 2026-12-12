@@ -18,7 +18,6 @@ class MainActivity : Activity() {
     private var fileUploadCallback: android.webkit.ValueCallback<Array<Uri>>? = null
 
     companion object {
-        // Build se pehle yahan apna actual backend URL lagana hai.
         private const val BACKEND_URL =
             "https://REPLACE_WITH_YOUR_BACKEND_URL"
         private const val FILE_CHOOSER_REQUEST = 1001
