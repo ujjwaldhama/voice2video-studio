@@ -259,6 +259,34 @@ async def transcribe(project_id: str, model_size: str = Form("tiny")):
         return {"project_id": project_id, "language": info.language, "transcript": transcript, "segments": transcript_segments}
     except Exception as exc:
         raise HTTPException(500, f"Transcription failed: {type(exc).__name__}: {exc}")
+        @app.post("/api/projects/{project_id}/storyboard")
+async def create_storyboard(project_id: str):
+    projects, project = find_project(project_id)
+
+    transcript = project.get("transcript")
+
+    if not transcript:
+        raise HTTPException(
+            400,
+            "Please transcribe the voice-over first."
+        )
+
+    try:
+        storyboard = build_storyboard(transcript)
+
+        project["storyboard"] = storyboard
+        project["status"] = "storyboard_ready"
+
+        write_projects(projects)
+
+        return {
+            "message": "Storyboard created successfully.",
+            "project_id": project_id,
+            "storyboard": storyboard
+        }
+
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 @app.get("/api/projects/{project_id}/download")
