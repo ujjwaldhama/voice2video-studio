@@ -25,7 +25,7 @@ STATIC_DIR = BASE_DIR / "app" / "static"
 # Downloaded phone copies are never deleted by this backend.
 MAX_STORAGE_BYTES = 1 * 1024 * 1024 * 1024
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
-RETENTION_MINUTES = 30
+RETENTION_MINUTES = 300
 CLEANUP_INTERVAL_SECONDS = 60
 
 ALLOWED_EXTENSIONS = {
