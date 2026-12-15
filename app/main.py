@@ -332,7 +332,7 @@ async def create_project(
     write_projects(projects)
 
     return {
-        "message": "Voice-over uploaded. Temporary server copy expires in 30 minutes.",
+        "message": "Voice-over uploaded. Temporary server copy expires in 5 hours.",
         "project": project
     }
 
