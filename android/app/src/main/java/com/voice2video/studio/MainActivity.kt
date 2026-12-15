@@ -1,34 +1,59 @@
 
 package com.voice2video.studio
 
-import android.os.Bundle
+import android.content.Context
 import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 private val Background = Color(0xFF090D16)
 private val Panel = Color(0xFF151D2C)
 private val Accent = Color(0xFF9BFF57)
-private val Muted = Color(0xFF9AA8BC)
+private val Muted = Color(0xFF9AA6B8)
+
+private const val API_URL =
+    "https://voice2video-studio-1.onrender.com/api/projects"
+
+private val httpClient = OkHttpClient.Builder()
+    .connectTimeout(30, TimeUnit.SECONDS)
+    .readTimeout(5, TimeUnit.MINUTES)
+    .writeTimeout(5, TimeUnit.MINUTES)
+    .callTimeout(6, TimeUnit.MINUTES)
+    .build()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,310 +64,494 @@ class MainActivity : ComponentActivity() {
                 colorScheme = darkColorScheme(
                     primary = Accent,
                     background = Background,
-                    surface = Panel
+                    surface = Panel,
+                    onPrimary = Color.Black,
+                    onBackground = Color.White,
+                    onSurface = Color.White
                 )
             ) {
-                Voice2VideoHome()
+                Voice2VideoApp()
             }
         }
     }
 }
 
 @Composable
-fun Voice2VideoHome() {
-    var selectedFile by remember { mutableStateOf<Uri?>(null) }
-    var fileName by remember { mutableStateOf("No voice-over selected") }
-    var activeTab by remember { mutableStateOf("Home") }
-    var message by remember { mutableStateOf("") }
-
-    val audioPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            selectedFile = uri
-            fileName = "Audio selected successfully"
-        }
-    }
+fun Voice2VideoApp() {
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     Scaffold(
         containerColor = Background,
         bottomBar = {
             NavigationBar(
                 containerColor = Panel,
-                contentColor = Accent
+                contentColor = Color.White
             ) {
-                val tabs = listOf(
-                    "Home" to Icons.Default.Home,
-                    "Projects" to Icons.Default.VideoLibrary,
-                    "Editor" to Icons.Default.Movie,
-                    "Settings" to Icons.Default.Settings
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.Home, null) },
+                    label = { Text("Home") }
                 )
-
-                tabs.forEach { (name, icon) ->
-                    NavigationBarItem(
-                        selected = activeTab == name,
-                        onClick = {
-                            activeTab = name
-                            if (name != "Home") {
-                                message = "$name section is being developed."
-                            } else {
-                                message = ""
-                            }
-                        },
-                        icon = { Icon(icon, contentDescription = name) },
-                        label = { Text(name) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Accent,
-                            selectedTextColor = Accent,
-                            indicatorColor = Color(0xFF293B2B),
-                            unselectedIconColor = Muted,
-                            unselectedTextColor = Muted
-                        )
-                    )
-                }
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.Folder, null) },
+                    label = { Text("Projects") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Movie, null) },
+                    label = { Text("Editor") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.Settings, null) },
+                    label = { Text("Settings") }
+                )
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "VOICE2VIDEO",
-                        color = Accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        "Studio",
-                        color = Color.White,
-                        fontSize = 29.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-
-                Icon(
-                    Icons.Default.AutoAwesome,
-                    contentDescription = "AI Studio",
-                    tint = Accent,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            Text(
-                "Create something amazing.",
-                color = Color.White,
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(7.dp))
-
-            Text(
-                "Turn your voice into engaging videos with AI-powered editing.",
-                color = Muted,
-                fontSize = 14.sp,
-                lineHeight = 21.sp
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Panel
-                )
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.GraphicEq,
-                            contentDescription = null,
-                            tint = Accent,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Start with your voice",
-                            color = Color.White,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        "Select an audio recording to start a new video project.",
-                        color = Muted,
-                        fontSize = 13.sp
-                    )
-
-                    Spacer(Modifier.height(18.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            audioPicker.launch("audio/*")
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.UploadFile, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Choose Voice-over")
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Text(
-                        fileName,
-                        color = if (selectedFile != null) Accent else Muted,
-                        fontSize = 12.sp
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Button(
-                        onClick = {
-                            message = if (selectedFile == null) {
-                                "Please select an audio file first."
-                            } else {
-                                "Audio selected. Backend processing will be connected in the next steps."
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Accent,
-                            contentColor = Color(0xFF10170C)
-                        )
-                    ) {
-                        Text(
-                            "Create New Project",
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Default.ArrowForward, null)
-                    }
-                }
-            }
-
-            if (message.isNotBlank()) {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    message,
-                    color = Accent,
-                    fontSize = 13.sp
-                )
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            Text(
-                "EDITING FEATURES",
-                color = Muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            FeatureCard(
-                Icons.Default.ViewInAr,
-                "3D & 2D Motion Graphics",
-                "Animated text, 3D scenes, depth and visual effects."
-            )
-
-            FeatureCard(
-                Icons.Default.AutoFixHigh,
-                "Cinematic Transitions",
-                "Smooth cuts, zooms, blur, glitch and motion transitions."
-            )
-
-            FeatureCard(
-                Icons.Default.GraphicEq,
-                "Sound Design",
-                "Music, sound effects, voice sync and audio mixing."
-            )
-
-            FeatureCard(
-                Icons.Default.MovieFilter,
-                "Advanced Video Effects",
-                "Color grading, speed effects and cinematic styling."
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            Text(
-                "Your creative studio. Your videos.",
-                color = Muted,
-                fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-
-            Spacer(Modifier.height(16.dp))
+        when (selectedTab) {
+            0 -> HomeScreen(Modifier.padding(padding))
+            1 -> PlaceholderScreen("Your Projects", Modifier.padding(padding))
+            2 -> PlaceholderScreen("Video Editor", Modifier.padding(padding))
+            3 -> PlaceholderScreen("Settings", Modifier.padding(padding))
         }
     }
 }
 
 @Composable
-fun FeatureCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    description: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 11.dp),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Panel
-        )
+fun HomeScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+
+    var audioUri by remember { mutableStateOf<Uri?>(null) }
+    var audioName by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("My Video") }
+    var videoFormat by remember { mutableStateOf("short") }
+    var style by remember { mutableStateOf("cinematic") }
+    var styleMenuOpen by remember { mutableStateOf(false) }
+
+    var uploading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Choose a voice-over to get started.") }
+    var projectId by remember { mutableStateOf("") }
+    var uploadSuccess by remember { mutableStateOf(false) }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            audioUri = uri
+            audioName = getFileName(context, uri)
+            status = "Audio selected. Ready to upload."
+            projectId = ""
+            uploadSuccess = false
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Text(
+            "VOICE2VIDEO STUDIO",
+            color = Accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Create something amazing.",
+            color = Color.White,
+            fontSize = 29.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Turn your voice-over into a video project.",
+            color = Muted,
+            fontSize = 14.sp
+        )
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = Accent,
-                modifier = Modifier.size(27.dp)
-            )
-
-            Spacer(Modifier.width(14.dp))
-
-            Column {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Text(
-                    title,
+                    "1. Select voice-over",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+
+                OutlinedButton(
+                    onClick = { audioPicker.launch("audio/*") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Choose Audio File")
+                }
+
+                if (audioName.isNotBlank()) {
+                    Text(
+                        "Selected: $audioName",
+                        color = Accent,
+                        fontSize = 13.sp
+                    )
+                }
+
+                HorizontalDivider(color = Color.DarkGray)
+
                 Text(
-                    description,
-                    color = Muted,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
+                    "2. Project details",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Video title") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                Text("Video format", color = Muted)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilterChip(
+                        selected = videoFormat == "short",
+                        onClick = { videoFormat = "short" },
+                        label = { Text("Shorts / Reels 9:16") }
+                    )
+
+                    FilterChip(
+                        selected = videoFormat == "long",
+                        onClick = { videoFormat = "long" },
+                        label = { Text("YouTube 16:9") }
+                    )
+                }
+
+                Text("Editing style", color = Muted)
+
+                Box {
+                    OutlinedButton(
+                        onClick = { styleMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(style.replaceFirstChar { it.uppercase() })
+                    }
+
+                    DropdownMenu(
+                        expanded = styleMenuOpen,
+                        onDismissRequest = { styleMenuOpen = false }
+                    ) {
+                        listOf(
+                            "cinematic",
+                            "documentary",
+                            "3d",
+                            "energetic"
+                        ).forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(option.replaceFirstChar { it.uppercase() })
+                                },
+                                onClick = {
+                                    style = option
+                                    styleMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val uri = audioUri
+                        if (uri == null) {
+                            status = "Please select an audio file first."
+                        } else if (title.isBlank()) {
+                            status = "Please enter a video title."
+                        } else {
+                            uploading = true
+                            uploadSuccess = false
+                            projectId = ""
+                            status = "Uploading audio to server..."
+
+                            uploadAudio(
+                                context = context,
+                                uri = uri,
+                                title = title.trim(),
+                                format = videoFormat,
+                                style = style,
+                                onResult = { success, message, id ->
+                                    uploading = false
+                                    status = message
+                                    uploadSuccess = success
+                                    projectId = id
+                                }
+                            )
+                        }
+                    },
+                    enabled = !uploading,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    if (uploading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.Black,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Uploading...")
+                    } else {
+                        Text(
+                            "Create New Project",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Text(
+                    status,
+                    color = if (uploadSuccess) Accent else Muted,
+                    fontSize = 13.sp
+                )
+
+                if (projectId.isNotBlank()) {
+                    Text(
+                        "Project ID: $projectId",
+                        color = Accent,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        Text(
+            "Creative tools",
+            color = Color.White,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        FeatureCard(
+            "2D Motion Graphics",
+            "Kinetic typography, shapes, callouts and animated graphics."
+        )
+        FeatureCard(
+            "3D Motion Graphics",
+            "Depth, 3D text, diagrams and camera movement."
+        )
+        FeatureCard(
+            "Transitions",
+            "Zoom, glitch, flash, whip-pan and smooth transitions."
+        )
+        FeatureCard(
+            "Sound Design",
+            "Background music, sound effects and voice enhancement."
+        )
+        FeatureCard(
+            "Video Effects",
+            "Color grading, blur, glow, speed effects and more."
+        )
+
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+fun FeatureCard(title: String, description: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                title,
+                color = Accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                description,
+                color = Muted,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun PlaceholderScreen(
+    heading: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                heading,
+                color = Color.White,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "This section is being developed.",
+                color = Muted
+            )
+        }
+    }
+}
+
+private fun getFileName(context: Context, uri: Uri): String {
+    var name = "voiceover"
+
+    context.contentResolver.query(
+        uri,
+        null,
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        if (index >= 0 && cursor.moveToFirst()) {
+            name = cursor.getString(index) ?: name
+        }
+    }
+
+    return name
+}
+
+private fun uploadAudio(
+    context: Context,
+    uri: Uri,
+    title: String,
+    format: String,
+    style: String,
+    onResult: (Boolean, String, String) -> Unit
+) {
+    Thread {
+        try {
+            val resolver = context.contentResolver
+
+            val mimeType = resolver.getType(uri)
+                ?: "application/octet-stream"
+
+            val fileName = getFileName(context, uri)
+
+            val audioBody = object : RequestBody() {
+                override fun contentType() =
+                    mimeType.toMediaTypeOrNull()
+
+                override fun contentLength(): Long {
+                    return try {
+                        resolver.openAssetFileDescriptor(uri, "r")
+                            ?.use { it.length } ?: -1L
+                    } catch (_: Exception) {
+                        -1L
+                    }
+                }
+
+                override fun writeTo(sink: BufferedSink) {
+                    val input = resolver.openInputStream(uri)
+                        ?: throw IOException("Cannot open selected audio file.")
+
+                    input.use { stream ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read == -1) break
+                            sink.write(buffer, 0, read)
+                        }
+                    }
+                }
+            }
+
+            val multipart = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("title", title)
+                .addFormDataPart("format", format)
+                .addFormDataPart("style", style)
+                .addFormDataPart(
+                    "audio",
+                    fileName,
+                    audioBody
+                )
+                .build()
+
+            val request = Request.Builder()
+                .url(API_URL)
+                .post(multipart)
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                val responseText = response.body?.string().orEmpty()
+
+                if (!response.isSuccessful) {
+                    val errorMessage = try {
+                        JSONObject(responseText).optString(
+                            "detail",
+                            "Server error: ${response.code}"
+                        )
+                    } catch (_: Exception) {
+                        "Server error: ${response.code}"
+                    }
+
+                    throw IOException(errorMessage)
+                }
+
+                val json = JSONObject(responseText)
+                val project = json.optJSONObject("project")
+                val id = project?.optString("id").orEmpty()
+
+                if (id.isBlank()) {
+                    throw IOException("Server response did not contain a project ID.")
+                }
+
+                Handler(Looper.getMainLooper()).post {
+                    onResult(
+                        true,
+                        "Audio uploaded successfully. Project created.",
+                        id
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            val error = e.message ?: "Something went wrong during upload."
+
+            Handler(Looper.getMainLooper()).post {
+                onResult(
+                    false,
+                    "Upload failed: $error",
+                    ""
                 )
             }
         }
-    }
+    }.start()
 }
