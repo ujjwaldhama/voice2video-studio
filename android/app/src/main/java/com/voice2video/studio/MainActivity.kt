@@ -11,7 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -45,8 +45,8 @@ private val Panel = Color(0xFF151D2C)
 private val Accent = Color(0xFF9BFF57)
 private val Muted = Color(0xFF9AA6B8)
 
-private const val API_URL =
-    "https://voice2video-studio-1.onrender.com/api/projects"
+private const val BASE_URL =
+    "https://voice2video-studio-1.onrender.com"
 
 private val httpClient = OkHttpClient.Builder()
     .connectTimeout(30, TimeUnit.SECONDS)
@@ -135,9 +135,17 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     var styleMenuOpen by remember { mutableStateOf(false) }
 
     var uploading by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Choose a voice-over to get started.") }
+    var transcribing by remember { mutableStateOf(false) }
+
+    var status by remember {
+        mutableStateOf("Choose a voice-over to get started.")
+    }
+
     var projectId by remember { mutableStateOf("") }
     var uploadSuccess by remember { mutableStateOf(false) }
+
+    var transcript by remember { mutableStateOf("") }
+    var transcriptLanguage by remember { mutableStateOf("") }
 
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -148,6 +156,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             status = "Audio selected. Ready to upload."
             projectId = ""
             uploadSuccess = false
+            transcript = ""
+            transcriptLanguage = ""
         }
     }
 
@@ -196,6 +206,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 
                 OutlinedButton(
                     onClick = { audioPicker.launch("audio/*") },
+                    enabled = !uploading && !transcribing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Choose Audio File")
@@ -222,6 +233,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Video title") },
+                    enabled = !uploading && !transcribing,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -234,12 +246,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     FilterChip(
                         selected = videoFormat == "short",
                         onClick = { videoFormat = "short" },
+                        enabled = !uploading && !transcribing,
                         label = { Text("Shorts / Reels 9:16") }
                     )
 
                     FilterChip(
                         selected = videoFormat == "long",
                         onClick = { videoFormat = "long" },
+                        enabled = !uploading && !transcribing,
                         label = { Text("YouTube 16:9") }
                     )
                 }
@@ -249,6 +263,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 Box {
                     OutlinedButton(
                         onClick = { styleMenuOpen = true },
+                        enabled = !uploading && !transcribing,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(style.replaceFirstChar { it.uppercase() })
@@ -280,6 +295,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 Button(
                     onClick = {
                         val uri = audioUri
+
                         if (uri == null) {
                             status = "Please select an audio file first."
                         } else if (title.isBlank()) {
@@ -288,6 +304,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             uploading = true
                             uploadSuccess = false
                             projectId = ""
+                            transcript = ""
+                            transcriptLanguage = ""
                             status = "Uploading audio to server..."
 
                             uploadAudio(
@@ -305,7 +323,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             )
                         }
                     },
-                    enabled = !uploading,
+                    enabled = !uploading && !transcribing,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -342,6 +360,101 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         color = Accent,
                         fontSize = 12.sp
                     )
+
+                    HorizontalDivider(color = Color.DarkGray)
+
+                    Text(
+                        "3. Audio transcription",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "Convert your uploaded voice-over into text.",
+                        color = Muted,
+                        fontSize = 13.sp
+                    )
+
+                    Button(
+                        onClick = {
+                            transcribing = true
+                            transcript = ""
+                            transcriptLanguage = ""
+                            status = "Transcription started. Waiting for server..."
+
+                            transcribeAudio(
+                                projectId = projectId,
+                                onResult = { success, message, text, language ->
+                                    transcribing = false
+                                    status = message
+                                    if (success) {
+                                        transcript = text
+                                        transcriptLanguage = language
+                                    }
+                                }
+                            )
+                        },
+                        enabled = !transcribing && !uploading && uploadSuccess,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        if (transcribing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Color.Black,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Transcribing...")
+                        } else {
+                            Text(
+                                "Transcribe Audio",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (transcript.isNotBlank()) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Background
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "TRANSCRIPTION COMPLETE",
+                                color = Accent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+
+                            if (transcriptLanguage.isNotBlank()) {
+                                Text(
+                                    "Detected language: $transcriptLanguage",
+                                    color = Muted,
+                                    fontSize = 12.sp
+                                )
+                            }
+
+                            Text(
+                                transcript,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -459,10 +572,8 @@ private fun uploadAudio(
     Thread {
         try {
             val resolver = context.contentResolver
-
             val mimeType = resolver.getType(uri)
                 ?: "application/octet-stream"
-
             val fileName = getFileName(context, uri)
 
             val audioBody = object : RequestBody() {
@@ -498,15 +609,11 @@ private fun uploadAudio(
                 .addFormDataPart("title", title)
                 .addFormDataPart("format", format)
                 .addFormDataPart("style", style)
-                .addFormDataPart(
-                    "audio",
-                    fileName,
-                    audioBody
-                )
+                .addFormDataPart("audio", fileName, audioBody)
                 .build()
 
             val request = Request.Builder()
-                .url(API_URL)
+                .url("$BASE_URL/api/projects")
                 .post(multipart)
                 .build()
 
@@ -522,7 +629,6 @@ private fun uploadAudio(
                     } catch (_: Exception) {
                         "Server error: ${response.code}"
                     }
-
                     throw IOException(errorMessage)
                 }
 
@@ -546,9 +652,72 @@ private fun uploadAudio(
             val error = e.message ?: "Something went wrong during upload."
 
             Handler(Looper.getMainLooper()).post {
+                onResult(false, "Upload failed: $error", "")
+            }
+        }
+    }.start()
+}
+
+private fun transcribeAudio(
+    projectId: String,
+    onResult: (Boolean, String, String, String) -> Unit
+) {
+    Thread {
+        try {
+            val formBody = FormBody.Builder()
+                .add("model_size", "tiny")
+                .build()
+
+            val request = Request.Builder()
+                .url("$BASE_URL/api/projects/$projectId/transcribe")
+                .post(formBody)
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                val responseText = response.body?.string().orEmpty()
+
+                if (!response.isSuccessful) {
+                    val errorMessage = try {
+                        JSONObject(responseText).optString(
+                            "detail",
+                            "Transcription server error: ${response.code}"
+                        )
+                    } catch (_: Exception) {
+                        "Transcription server error: ${response.code}"
+                    }
+
+                    throw IOException(errorMessage)
+                }
+
+                val json = JSONObject(responseText)
+
+                val transcript = json.optString("transcript", "")
+                val language = json.optString("language", "")
+
+                if (transcript.isBlank()) {
+                    throw IOException(
+                        "Server completed the request but returned no transcript."
+                    )
+                }
+
+                Handler(Looper.getMainLooper()).post {
+                    onResult(
+                        true,
+                        "Transcription completed successfully.",
+                        transcript,
+                        language
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            val error = e.message
+                ?: "Something went wrong during transcription."
+
+            Handler(Looper.getMainLooper()).post {
                 onResult(
                     false,
-                    "Upload failed: $error",
+                    "Transcription failed: $error",
+                    "",
                     ""
                 )
             }
